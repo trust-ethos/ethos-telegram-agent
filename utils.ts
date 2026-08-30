@@ -45,3 +45,40 @@ export function formatTimeForDisplay(time24: string): string {
   const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
   return `${displayHour}:${minute.toString().padStart(2, "0")} ${period} UTC`;
 }
+
+// Escape the characters that Telegram's HTML parse_mode treats as markup.
+// Every value that does not originate in our own source (Telegram message text,
+// display names returned by the Ethos API) must pass through this before being
+// interpolated into an HTML message: an unescaped value such as
+// `<a href="...">` both corrupts rendering (Telegram rejects the whole message
+// with a 400 on an unbalanced tag) and lets a third party inject links into a
+// message that carries the bot's identity.
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+// Constant-time string comparison for secret verification.
+// A plain `===` short-circuits on the first differing byte, which leaks the
+// length of the matching prefix through response timing and lets an attacker
+// recover the webhook secret byte by byte. Only the length is compared eagerly,
+// because the length of the expected secret is not itself sensitive.
+export function timingSafeEqualString(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+
+  if (aBytes.length !== bBytes.length) {
+    return false;
+  }
+
+  let mismatch = 0;
+  for (let i = 0; i < aBytes.length; i++) {
+    mismatch |= aBytes[i] ^ bBytes[i];
+  }
+
+  return mismatch === 0;
+}

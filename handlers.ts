@@ -16,7 +16,7 @@ import {
   setUserTestMessages,
   setUserUserkey,
 } from "./database.ts";
-import { formatTimeForDisplay, parseReminderTime } from "./utils.ts";
+import { escapeHtml, formatTimeForDisplay, parseReminderTime } from "./utils.ts";
 import {
   createProfileKeyboard,
   fetchEthosProfile,
@@ -597,26 +597,18 @@ Use /enable_task_refresh to turn these on.
     }
 
     try {
-      // Format the userkey
+      // Format the userkey (throws on anything that is not a valid handle/address)
       const userkey = formatUserkey(input);
-      console.log(`Setting userkey for user ${chatId}: ${userkey}`);
-      console.log(`Debug: chatId type: ${typeof chatId}, value: ${chatId}`);
 
       // Store the userkey for this user
       await setUserUserkey(chatId, userkey);
-
-      // Immediately verify the userkey was stored
-      const storedUserkey = await getUserUserkey(chatId);
-      console.log(
-        `Debug: Immediate verification - stored userkey: ${storedUserkey}`,
-      );
 
       const confirmMessage = `
 ✅ <b>Smart Reminders Enabled!</b>
 
 Your userkey has been set successfully. You will now only receive reminders if you haven't completed your daily contributor tasks.
 
-<b>Userkey:</b> <code>${userkey}</code>
+<b>Userkey:</b> <code>${escapeHtml(userkey)}</code>
 
 If you complete your daily tasks, reminders will be automatically skipped for that day.
 
@@ -638,17 +630,13 @@ Use /clear_userkey to remove this setting and get all reminders again.
   // Handle /get_userkey command
   if (text === "/get_userkey") {
     try {
-      console.log(
-        `Debug: Getting userkey for chatId: ${chatId}, type: ${typeof chatId}`,
-      );
       const userkey = await getUserUserkey(chatId);
-      console.log(`Debug: Retrieved userkey: ${userkey}`);
 
       if (userkey) {
         const confirmMessage = `
 <b>Your Current Userkey</b>
 
-<b>Userkey:</b> <code>${userkey}</code>
+<b>Userkey:</b> <code>${escapeHtml(userkey)}</code>
 
 Smart reminders are <b>ENABLED</b> - you'll only get reminders if you haven't completed your daily contributor tasks.
 
