@@ -213,12 +213,18 @@ This bot is designed for Deno Deploy and includes:
 ## Environment Variables
 
 - `BOT_TOKEN` - Telegram Bot API token (required)
+- `TELEGRAM_WEBHOOK_SECRET` - shared secret Telegram sends back in the
+  `X-Telegram-Bot-Api-Secret-Token` header (required). `/webhook` and
+  `/set-webhook` reject every request while it is unset. Generate with
+  `openssl rand -hex 32`.
 
 ## Endpoints
 
-- `/webhook` - Telegram webhook (POST)
+- `/webhook` - Telegram webhook (POST, requires the
+  `X-Telegram-Bot-Api-Secret-Token` header)
 - `/health` - Health check (GET)
-- `/set-webhook` - Initial webhook setup (GET)
+- `/set-webhook` - Initial webhook setup (GET, requires the same
+  `X-Telegram-Bot-Api-Secret-Token` header; registers the secret with Telegram)
 
 ## Development Benefits
 

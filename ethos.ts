@@ -1,4 +1,10 @@
 import { ETHOS_API_BASE } from "./config.ts";
+import { escapeHtml } from "./utils.ts";
+
+// Outbound calls need an explicit deadline. Without one a hung upstream
+// connection blocks the webhook or cron handler until the platform kills it,
+// and the user never receives a reply at all.
+const ETHOS_API_TIMEOUT_MS = 10_000;
 
 // Helper function to make API calls with required headers
 async function ethosApiCall(url: string): Promise<Response> {
@@ -6,20 +12,34 @@ async function ethosApiCall(url: string): Promise<Response> {
     headers: {
       "X-Ethos-Client": "ethos-telegram-agent",
     },
+    signal: AbortSignal.timeout(ETHOS_API_TIMEOUT_MS),
   });
 }
+
+// Accepted shapes for the user-supplied part of a userkey. Everything that is
+// not one of these is rejected rather than interpolated, because the userkey is
+// pasted straight into Ethos API paths, into app.ethos.network URLs and into
+// parse_mode: "HTML" replies. An unvalidated value could add path segments
+// ("../", "?", "#") to those outbound URLs or inject markup into messages.
+const TWITTER_USERNAME_PATTERN = /^[A-Za-z0-9_]{1,15}$/;
+const EVM_ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 
 // Helper function to determine userkey format
 export function formatUserkey(input: string): string {
   // Remove @ symbol if present
-  const cleanInput = input.replace(/^@/, "");
+  const cleanInput = input.replace(/^@/, "").trim();
 
-  // Check if it's an EVM address (starts with 0x and is 42 characters)
-  if (cleanInput.startsWith("0x") && cleanInput.length === 42) {
+  // Check if it's an EVM address (0x followed by 40 hex characters)
+  if (EVM_ADDRESS_PATTERN.test(cleanInput)) {
     return `address:${cleanInput}`;
   }
 
-  // Otherwise treat as Twitter username
+  // Otherwise treat as Twitter username, but only if it really looks like one.
+  // Callers already handle a thrown error by replying "profile not found".
+  if (!TWITTER_USERNAME_PATTERN.test(cleanInput)) {
+    throw new Error("Invalid Twitter handle or EVM address");
+  }
+
   return `service:x.com:username:${cleanInput}`;
 }
 
@@ -233,7 +253,9 @@ export function formatProfileMessage(
   // Create score display
   const scoreDisplay = ethosScore !== null ? `[${ethosScore}]` : "[Score N/A]";
 
-  let message = `<b>Ethos Profile: ${displayName} ${scoreDisplay}</b>\n\n`;
+  let message = `<b>Ethos Profile: ${
+    escapeHtml(displayName)
+  } ${scoreDisplay}</b>\n\n`;
 
   // Reviews section
   message += `<b>Reviews received:</b>\n`;
